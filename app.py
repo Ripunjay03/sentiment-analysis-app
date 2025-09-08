@@ -95,6 +95,65 @@ if st.session_state['show_dataset']:
         file_name="twitter_dataset.csv",
         mime="text/csv"
     )
+
+    st.write("### Modify Dataset")
+
+    # Track which form is open
+    if 'form_open' not in st.session_state:
+        st.session_state['form_open'] = None
+
+    col1, col2, col3 = st.columns(3)
+    with col1:
+        if st.button("Add Row"):
+            st.session_state['form_open'] = 'add'
+    with col2:
+        if st.button("Edit Row"):
+            st.session_state['form_open'] = 'edit'
+    with col3:
+        if st.button("Delete Row"):
+            st.session_state['form_open'] = 'delete'
+
+    # Add Row Form
+    if st.session_state['form_open'] == 'add':
+        with st.form("add_row_form"):
+            new_text = st.text_input("Text")
+            new_sentiment = st.selectbox("Sentiment", ["Positive", "Negative", "Neutral"])
+            submitted = st.form_submit_button("Add")
+            close = st.form_submit_button("Close")
+            if submitted and new_text:
+                df.loc[len(df)] = [None, None, new_sentiment, new_text] if 'id' in df.columns else [None, new_sentiment, new_text]
+                st.success("Row added! Reload the app to see changes.")
+            if close:
+                st.session_state['form_open'] = None
+
+    # Edit Row Form
+    if st.session_state['form_open'] == 'edit':
+        with st.form("edit_row_form"):
+            row_idx = st.number_input("Row index to edit", min_value=0, max_value=len(df)-1, step=1)
+            edit_text = st.text_input("New Text", value=str(df.iloc[row_idx]['text']))
+            edit_sentiment = st.selectbox("New Sentiment", ["Positive", "Negative", "Neutral"], index=["Positive", "Negative", "Neutral"].index(df.iloc[row_idx]['sentiment']))
+            submitted = st.form_submit_button("Edit")
+            close = st.form_submit_button("Close")
+            if submitted:
+                df.at[row_idx, 'text'] = edit_text
+                df.at[row_idx, 'sentiment'] = edit_sentiment
+                st.success("Row edited! Reload the app to see changes.")
+            if close:
+                st.session_state['form_open'] = None
+
+    # Delete Row Form
+    if st.session_state['form_open'] == 'delete':
+        with st.form("delete_row_form"):
+            del_idx = st.number_input("Row index to delete", min_value=0, max_value=len(df)-1, step=1)
+            submitted = st.form_submit_button("Delete")
+            close = st.form_submit_button("Close")
+            if submitted:
+                df.drop(del_idx, inplace=True)
+                df.reset_index(drop=True, inplace=True)
+                st.success("Row deleted! Reload the app to see changes.")
+            if close:
+                st.session_state['form_open'] = None
+
     if st.button("Close Dataset"):
         st.session_state['show_dataset'] = False
 
