@@ -1,0 +1,133 @@
+
+import streamlit as st
+import pandas as pd
+import numpy as np
+import re
+import string
+from sklearn.model_selection import train_test_split
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score
+import altair as alt
+
+
+# --- Helper Functions ---
+
+# Simple preprocessing (original): no stopword removal or lemmatization
+def preprocess_text(text):
+    text = re.sub(r"http\S+", "", text)  # Remove URLs
+    text = re.sub(r"@[A-Za-z0-9_]+", "", text)  # Remove mentions
+    text = re.sub(r"#[A-Za-z0-9_]+", "", text)  # Remove hashtags
+    text = text.lower()  # Lowercase
+    text = text.translate(str.maketrans('', '', string.punctuation))  # Remove punctuation
+    text = text.strip()
+    return text
+
+@st.cache_data(show_spinner=False)
+def load_data():
+    # Try to load training data, fallback to validation if not found
+    try:
+        df = pd.read_csv('twitter_training.csv', header=None)
+    except FileNotFoundError:
+        df = pd.read_csv('twitter_validation.csv', header=None)
+    # If 4 columns, assume format: id, entity, sentiment, text
+    if df.shape[1] == 4:
+        df.columns = ['id', 'entity', 'sentiment', 'text']
+    elif df.shape[1] == 3:
+        df.columns = ['entity', 'sentiment', 'text']
+    else:
+        st.error('Unexpected CSV format.')
+    return df
+
+# --- Load and preprocess data ---
+df = load_data()
+df['text_clean'] = df['text'].astype(str).apply(preprocess_text)
+
+# Only keep rows with valid sentiment labels
+valid_labels = ['Positive', 'Negative', 'Neutral']
+df = df[df['sentiment'].str.capitalize().isin(valid_labels)]
+df['sentiment'] = df['sentiment'].str.capitalize()
+
+# --- Split data ---
+X = df['text_clean']
+y = df['sentiment']
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y)
+
+
+# --- Vectorization (tuned for short texts) ---
+vectorizer = TfidfVectorizer(max_features=7000, ngram_range=(1,3), min_df=1, max_df=0.9)
+X_train_vec = vectorizer.fit_transform(X_train)
+X_test_vec = vectorizer.transform(X_test)
+
+# --- Model Training (Logistic Regression) ---
+model = LogisticRegression(max_iter=1000)
+model.fit(X_train_vec, y_train)
+
+# --- Model Evaluation ---
+y_pred = model.predict(X_test_vec)
+accuracy = accuracy_score(y_test, y_pred)
+
+# --- Streamlit App ---
+st.set_page_config(page_title="Twitter Sentiment Analysis", layout="centered")
+st.title("Twitter Sentiment Analysis App")
+
+# Sidebar
+
+# Sidebar
+st.sidebar.header("Options")
+view_dataset = st.sidebar.button("View Dataset")
+st.sidebar.write(f"Model accuracy: **{accuracy:.2%}**")
+
+# Main area: show dataset if button is clicked
+if 'show_dataset' not in st.session_state:
+    st.session_state['show_dataset'] = False
+
+if view_dataset:
+    st.session_state['show_dataset'] = True
+
+if st.session_state['show_dataset']:
+    st.write("## Full Dataset")
+    st.dataframe(df[['text', 'sentiment']], use_container_width=True)
+    csv = df[['text', 'sentiment']].to_csv(index=False).encode('utf-8')
+    st.download_button(
+        label="Download Dataset as CSV",
+        data=csv,
+        file_name="twitter_dataset.csv",
+        mime="text/csv"
+    )
+    if st.button("Close Dataset"):
+        st.session_state['show_dataset'] = False
+
+# Main input
+st.write("Enter one or more tweets (comma or line separated):")
+user_input = st.text_area("Tweets", height=120)
+
+if st.button("Classify Sentiment"):
+    if not user_input.strip():
+        st.warning("Please enter at least one tweet.")
+    else:
+        # Split input into tweets
+        tweets = [t.strip() for t in re.split(r'[\n,]', user_input) if t.strip()]
+        tweets_clean = [preprocess_text(t) for t in tweets]
+        tweets_vec = vectorizer.transform(tweets_clean)
+        preds = model.predict(tweets_vec)
+        result_df = pd.DataFrame({
+            'Tweet': tweets,
+            'Predicted Sentiment': preds
+        })
+        st.write("### Predictions")
+        st.dataframe(result_df, use_container_width=True)
+        # Bar chart with different colors for sentiments using Altair
+        st.write("### Sentiment Distribution")
+        sentiment_counts = result_df['Predicted Sentiment'].value_counts().reset_index()
+        sentiment_counts.columns = ['Sentiment', 'Count']
+        chart = alt.Chart(sentiment_counts).mark_bar().encode(
+            x='Sentiment',
+            y='Count',
+            color=alt.Color('Sentiment', scale=alt.Scale(domain=['Positive', 'Negative', 'Neutral'],
+                                                        range=['#2ca02c', '#d62728', '#1f77b4'])),
+            tooltip=['Sentiment', 'Count']
+        ).properties(width=600)
+        st.altair_chart(chart, use_container_width=True)
+else:
+    st.info("Enter tweets and click 'Classify Sentiment' to see results.")
