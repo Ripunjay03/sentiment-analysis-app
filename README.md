@@ -4,7 +4,7 @@ A Streamlit-based web application that analyzes the sentiment of Twitter data us
 
 ## Features
 
-- **Sentiment Classification**: Uses Multinomial Naive Bayes classifier to predict sentiment
+- **Sentiment Classification**: Uses Logistic Regression classifier to predict sentiment
 - **Real-time Analysis**: Enter tweets and get instant sentiment predictions
 - **Visual Analytics**: Color-coded bar chart showing sentiment distribution
   - Positive: Green (#2ca02c)
@@ -40,14 +40,23 @@ streamlit run app.py
 
 3. The application will open in your default web browser at `http://localhost:8501`
 
+## Authentication
+
+The app requires user authentication. A default user is provided for testing:
+- **Username**: admin
+- **Password**: admin
+
+You can sign up for new accounts using the Signup tab.
+
 ## Usage
 
-1. **Input Tweets**: Enter one or more tweets in the text area (separate by commas or new lines)
-2. **Classify**: Click the "Classify Sentiment" button to analyze the tweets
-3. **View Results**: 
+1. **Login/Signup**: Use the provided credentials or create a new account.
+2. **Input Tweets**: Enter one or more tweets in the text area (separate by commas or new lines)
+3. **Classify**: Click the "Classify Sentiment" button to analyze the tweets
+4. **View Results**:
    - See the predictions in a table format
    - View the sentiment distribution in a color-coded bar chart
-4. **Explore Data**: Use the sidebar to view dataset samples and model accuracy
+5. **Explore Data**: Use the sidebar to view dataset samples and model accuracy
 
 ## File Structure
 
